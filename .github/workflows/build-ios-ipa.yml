@@ -1,0 +1,65 @@
+name: Build iOS IPA (MKontakte)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build unsigned Release .app (arm64)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project MKontakte.xcodeproj \
+            -scheme MKontakte \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -arch arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package MKontakte-iOS.ipa
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/MKontakte.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: $APP_PATH not found"
+            ls -R build/Build/Products || true
+            exit 1
+          fi
+          rm -rf ipa_out
+          mkdir -p ipa_out/Payload
+          cp -R "$APP_PATH" ipa_out/Payload/
+          cd ipa_out
+          zip -r -9 ../MKontakte-iOS.ipa Payload
+          cd ..
+          ls -lh MKontakte-iOS.ipa
+          unzip -l MKontakte-iOS.ipa | head -n 20
+
+      - name: Upload MKontakte-iOS.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MKontakte-iOS-IPA
+          path: MKontakte-iOS.ipa
+          if-no-files-found: error
+          retention-days: 30

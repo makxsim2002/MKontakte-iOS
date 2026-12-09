@@ -1,0 +1,33 @@
+name: MKontakte
+options:
+  bundleIdPrefix: ru.mkontakte
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MKontakte:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.mkontakte.messenger
+        INFOPLIST_FILE: Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+schemes:
+  MKontakte:
+    build:
+      targets:
+        MKontakte: all
+    run:
+      config: Release
+    archive:
+      config: Release
