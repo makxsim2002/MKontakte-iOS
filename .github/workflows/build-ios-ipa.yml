@@ -8,7 +8,7 @@ on:
 jobs:
   build-ipa:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,27 +17,48 @@ jobs:
         run: xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: brew install xcodegen || brew upgrade xcodegen
 
       - name: Generate Xcode Project
-        run: xcodegen generate
+        run: |
+          xcodegen generate
+          echo "--- generated files ---"
+          ls -la
+          echo "--- shared schemes ---"
+          ls -R MKontakte.xcodeproj/xcshareddata 2>/dev/null || echo "no xcshareddata"
+          echo "--- xcodebuild -list ---"
+          xcodebuild -list -project MKontakte.xcodeproj
 
       - name: Build unsigned Release .app (arm64)
         run: |
           set -o pipefail
-          xcodebuild \
-            -project MKontakte.xcodeproj \
-            -scheme MKontakte \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -arch arm64 \
-            ONLY_ACTIVE_ARCH=NO \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+          : > build.log
+          COMMON="CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= AD_HOC_CODE_SIGNING_ALLOWED=YES"
+
+          run_build() {
+            local label="$1"; shift
+            echo "" >> build.log
+            echo "=== ATTEMPT: $label ===" | tee -a build.log
+            xcodebuild build "$@" $COMMON 2>&1 | tee -a build.log
+            local st=${PIPESTATUS[0]}
+            echo "=== $label exit code: $st ===" | tee -a build.log
+            return $st
+          }
+
+          run_build "scheme + generic destination" \
+            -project MKontakte.xcodeproj -scheme MKontakte -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build && exit 0
+
+          run_build "scheme + sdk iphoneos" \
+            -project MKontakte.xcodeproj -scheme MKontakte -configuration Release \
+            -sdk iphoneos -derivedDataPath build && exit 0
+
+          run_build "target + sdk iphoneos" \
+            -project MKontakte.xcodeproj -target MKontakte -configuration Release \
+            -sdk iphoneos -derivedDataPath build && exit 0
+
+          echo "ALL BUILD ATTEMPTS FAILED"
+          exit 1
 
       - name: Package MKontakte-iOS.ipa
         run: |
@@ -55,6 +76,15 @@ jobs:
           cd ..
           ls -lh MKontakte-iOS.ipa
           unzip -l MKontakte-iOS.ipa | head -n 20
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload MKontakte-iOS.ipa Artifact
         uses: actions/upload-artifact@v4
