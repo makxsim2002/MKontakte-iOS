@@ -20,7 +20,8 @@ param(
     [string]$RepoName = "MKontakte-iOS",
     [string]$Branch = "main",
     [string]$OutFile = "MKontakte.ipa",
-    [int]$TimeoutMin = 30
+    [int]$TimeoutMin = 30,
+    [string]$Token = ""
 )
 
 $ErrorActionPreference = "Continue"
@@ -28,6 +29,10 @@ try {
     [Console]::OutputEncoding = [Text.Encoding]::UTF8
     $OutputEncoding = [Text.Encoding]::UTF8
 } catch { }
+
+# Токен можно передать вместо gh auth login:
+#   powershell -ExecutionPolicy Bypass -File make-ipa.ps1 -Token ghp_xxx
+if ($Token) { $env:GH_TOKEN = $Token }
 
 $root = $PSScriptRoot
 Set-Location $root
