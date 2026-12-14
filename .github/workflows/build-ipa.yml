@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,6 +17,7 @@ jobs:
 
       - name: Build app (unsigned)
         run: |
+          set -o pipefail
           xcodebuild \
             -project MKontakte.xcodeproj \
             -target MKontakte \
@@ -30,10 +31,14 @@ jobs:
 
       - name: Package IPA
         run: |
+          APP="build/Build/Products/Release-iphoneos/MKontakte.app"
+          test -d "$APP" || { echo "App bundle not found"; exit 1; }
+          rm -rf build/Payload build/MKontakte.ipa
           mkdir -p build/Payload
-          cp -R build/Build/Products/Release-iphoneos/MKontakte.app build/Payload/
+          cp -R "$APP" build/Payload/
           cd build
-          zip -r MKontakte.ipa Payload
+          zip -r -q MKontakte.ipa Payload
+          unzip -l MKontakte.ipa | head -20
           ls -lh MKontakte.ipa
 
       - name: Upload IPA artifact
@@ -41,3 +46,4 @@ jobs:
         with:
           name: MKontakte-ipa
           path: build/MKontakte.ipa
+          if-no-files-found: error

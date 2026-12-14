@@ -1,0 +1,5 @@
+*.ipa
+*.zip
+build/
+.DS_Store
+_*.ps1
