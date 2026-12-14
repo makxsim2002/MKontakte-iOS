@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -15,35 +16,60 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: List schemes
+        run: |
+          xcodebuild -list -project MKontakte.xcodeproj || true
+
       - name: Build app (unsigned)
         run: |
           set -o pipefail
-          xcodebuild \
+          COMMON="CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= AD_HOC_CODE_SIGNING_ALLOWED=NO"
+
+          echo "=== attempt 1: scheme + generic destination ==="
+          xcodebuild build \
+            -project MKontakte.xcodeproj \
+            -scheme MKontakte \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build $COMMON && exit 0
+
+          echo "=== attempt 2: target without derivedDataPath ==="
+          xcodebuild build \
             -project MKontakte.xcodeproj \
             -target MKontakte \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+            SYMROOT="$PWD/build/Sym" OBJROOT="$PWD/build/Obj" $COMMON && exit 0
+
+          echo "ALL BUILD ATTEMPTS FAILED"
+          exit 1
+
+      - name: Locate .app
+        id: locate
+        run: |
+          APP=$(find build -maxdepth 6 -name "MKontakte.app" -type d | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "app bundle not found"; find build -maxdepth 4 -type d | head -50; exit 1
+          fi
+          echo "APP=$APP"
+          echo "app_path=$APP" >> "$GITHUB_OUTPUT"
 
       - name: Package IPA
         run: |
-          APP="build/Build/Products/Release-iphoneos/MKontakte.app"
-          test -d "$APP" || { echo "App bundle not found"; exit 1; }
-          rm -rf build/Payload build/MKontakte.ipa
-          mkdir -p build/Payload
-          cp -R "$APP" build/Payload/
-          cd build
-          zip -r -q MKontakte.ipa Payload
-          unzip -l MKontakte.ipa | head -20
+          APP="${{ steps.locate.outputs.app_path }}"
+          rm -rf out MKontakte.ipa
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -r -q ../MKontakte.ipa Payload
+          cd ..
           ls -lh MKontakte.ipa
+          unzip -l MKontakte.ipa | head -20
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: MKontakte-ipa
-          path: build/MKontakte.ipa
+          path: MKontakte.ipa
           if-no-files-found: error
+          retention-days: 30
