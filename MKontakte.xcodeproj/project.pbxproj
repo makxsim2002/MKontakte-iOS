@@ -191,7 +191,7 @@
 
 /* Begin XCConfigurationList section */
 		A60000010000000000000001 /* Build configuration list for PBXProject "MKontakte" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				B10000010000000000000001 /* Debug */,
 				B10000020000000000000001 /* Release */,
@@ -200,7 +200,7 @@
 			defaultConfigurationName = Release;
 		};
 		A60000020000000000000001 /* Build configuration list for PBXNativeTarget "MKontakte" */ = {
-			isa = XCBuildConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				B10000030000000000000001 /* Debug */,
 				B10000040000000000000001 /* Release */,
